@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نبرد شطرنج هوش مصنوعی</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:12px;min-height:100vh;color:#e6edf7;font-family:Tahoma,system-ui,sans-serif;background:radial-gradient(ellipse at 50% -10%,#1d3a8a66,transparent 60%),radial-gradient(ellipse at 100% 100%,#7c3aed33,transparent 50%),#070b16}
+.wrap{max-width:520px;margin:auto}
+h1{font-size:20px;text-align:center;margin:6px 0 12px;background:linear-gradient(90deg,#60a5fa,#c084fc,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card{background:#111a2ecc;border:1px solid #ffffff14;border-radius:14px;padding:10px;margin-bottom:10px;backdrop-filter:blur(6px)}
+details summary{cursor:pointer;font-size:14px;padding:2px 2px 8px;color:#93c5fd}
+.row{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.row b{min-width:46px;font-size:13px;color:#94a3b8}
+select,input{flex:1;min-width:0;padding:8px;border-radius:9px;border:1px solid #ffffff22;background:#0b1224;color:inherit;font-size:13px}
+input{direction:ltr;text-align:left}
+.pbar{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#111a2ecc;border:1px solid #ffffff14;transition:.3s}
+.pbar.act{border-color:#60a5fa;box-shadow:0 0 18px #3b82f666}
+.av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:#1e293b}
+.pbar b{font-size:14px;display:block}.pbar small{font-size:11px;color:#94a3b8}
+.dot{margin-inline-start:auto;width:10px;height:10px;border-radius:50%;background:#334155}
+.pbar.act .dot{background:#22c55e;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.6);opacity:.4}}
+.frame{padding:8px;margin:8px 0;border-radius:16px;background:linear-gradient(145deg,#2c3e66,#141c33);box-shadow:0 12px 40px #000a,0 0 34px #3b82f633}
+#board{direction:ltr;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;user-select:none}
+.sq.l{background:#dbe4f0;color:#5a7bb0}.sq.d{background:#5a7bb0;color:#dbe4f0}
+.sq.h::after{content:"";position:absolute;inset:0;background:#fde04788}
+.sq.chk{box-shadow:inset 0 0 0 100px #ef444488}
+.rk,.fl{position:absolute;font-size:10px;font-style:normal;font-weight:bold;opacity:.8}
+.rk{top:2px;left:3px}.fl{bottom:1px;right:3px}
+.pc{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:var(--fs,36px);line-height:1;z-index:1}
+.pc img{width:92%;height:92%;pointer-events:none;filter:drop-shadow(0 2px 2px #0007);animation:pop .25s ease-out}
+.pc.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}.pc.b{color:#111}
+@keyframes pop{from{transform:scale(.6);opacity:.3}to{transform:scale(1);opacity:1}}
+#status{text-align:center;font-size:14px;margin:8px 0;min-height:22px;color:#cbd5e1}
+.btns{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+button{padding:10px 18px;border:0;border-radius:10px;color:#fff;font-size:14px;font-weight:bold;background:linear-gradient(135deg,#3b82f6,#7c3aed);box-shadow:0 4px 14px #3b82f644}
+button.g{background:#334155;box-shadow:none}
+button:active{transform:scale(.96)}
+#log{font-size:12px;max-height:140px;overflow:auto;direction:ltr;text-align:left;display:flex;flex-wrap:wrap;gap:4px}
+#log span{background:#1e293b;border-radius:6px;padding:2px 7px}#log .w{width:100%;background:none;color:#fbbf24}
+.sq.sel::before{content:"";position:absolute;inset:0;background:#22c55e88}
+.sq.mv::before{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:#16a34aaa;z-index:2}
+.sq.mv.cap::before{width:100%;height:100%;border-radius:0;background:none;box-shadow:inset 0 0 0 5px #16a34add}
+#board.flip{transform:rotate(180deg)}#board.flip .sq>*{transform:rotate(180deg)}
+.cap{font-size:15px;letter-spacing:-2px;min-height:19px}
+.btns.s button{padding:8px 12px;font-size:13px}
+.hum .pc{cursor:pointer}
+.btns{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<datalist id="models"><option value="openai/gpt-oss-20b"><option value="openai/gpt-oss-120b"><option value="llama-3.1-8b-instant"><option value="qwen/qwen3.8-27b"><option value="qwen/qwen3.6-27b"><option value="qwen/qwen3-32b"><option value="deepseek/deepseek-v4.1-flash-1214:tee"><option value="deepseek-flash"><option value="deepseek-v4-flash"><option value="deepseek-v4-pro"><option value="gemini-2.5-flash"><option value="gpt-4o-mini"></datalist>
+<div class="wrap">
+<h1>♞ نبرد شطرنج هوش مصنوعی ♞</h1>
+<details class="card" open><summary>⚙️ تنظیمات بازیکنان</summary>
+  <div class="row"><b>سفید</b><select id="pw"><option value="openai">ChatGPT (OpenAI)</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="gemini">Gemini (Google)</option><option value="ollama">Ollama Cloud</option><option value="openrouter">OpenRouter</option><option value="custom">سرویس دلخواه (سازگار با OpenAI)</option><option value="human">🧑 انسان</option></select><input id="mw" list="models" value="gpt-4o-mini"></div>
+  <div class="row" id="rw" style="display:none"><b>آدرس</b><input id="uw" placeholder="https://.../v1"></div>
+  <div class="row" id="krw"><b>کلید</b><input id="kw" type="password" placeholder="API Key سفید"></div>
+  <div class="row"><b>سیاه</b><select id="pb"><option value="openai">ChatGPT (OpenAI)</option><option value="deepseek" selected>DeepSeek</option><option value="groq">Groq</option><option value="gemini">Gemini (Google)</option><option value="ollama">Ollama Cloud</option><option value="openrouter">OpenRouter</option><option value="custom">سرویس دلخواه (سازگار با OpenAI)</option><option value="human">🧑 انسان</option></select><input id="mb" list="models" value="deepseek-flash"></div>
+  <div class="row" id="rb" style="display:none"><b>آدرس</b><input id="ub" placeholder="https://.../v1"></div>
+  <div class="row" id="krb"><b>کلید</b><input id="kb" type="password" placeholder="API Key سیاه"></div>
+  <div class="row"><b>فاصله</b><select id="delay"><option value="1500">۱.۵ ثانیه</option><option value="3000" selected>۳ ثانیه</option><option value="6000">۶ ثانیه (برای Groq رایگان)</option></select></div>
+  <div class="row"><b>ذخیره</b><label style="font-size:12px;color:#94a3b8"><input type="checkbox" id="rem" style="flex:none"> کلیدها روی همین دستگاه ذخیره بشن</label></div>
+</details>
+<div class="pbar" id="bar-b"><div class="av">⚫</div><div><b id="nb"></b><small id="sb"></small><div class="cap" id="cb"></div></div><i class="dot"></i></div>
+<div class="frame"><div id="board"></div></div>
+<div class="pbar" id="bar-w"><div class="av">⚪</div><div><b id="nw"></b><small id="sw"></small><div class="cap" id="cw"></div></div><i class="dot"></i></div>
+<div id="status">آماده</div>
+<div class="btns"><button id="go">▶ شروع</button><button id="pause" class="g">⏸ توقف</button><button id="reset" class="g">↺ بازی جدید</button></div>
+<div class="btns s"><button class="g" id="flip">🔄 چرخش</button><button class="g" id="swap">🔀 جابجایی رنگ</button><button class="g" id="snd">🔊 صدا</button><button class="g" id="test">🔌 تست اتصال</button><button class="g" id="pgn">📋 PGN</button></div>
+<div class="card" id="log"></div>
+</div>
+<script>
+const API={openai:{url:'https://api.openai.com/v1/chat/completions',m:'gpt-4o-mini',gap:1200},deepseek:{url:'https://api.deepseek.com/chat/completions',m:'deepseek-flash',gap:1200},groq:{url:'https://api.groq.com/openai/v1/chat/completions',m:'openai/gpt-oss-20b',gap:3500},gemini:{url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',m:'gemini-2.5-flash',gap:4000},ollama:{url:'https://ollama.com/api/chat',m:'gemma4:31b',gap:3000},custom:{url:'',m:'',gap:2500},human:{url:'',m:'',gap:0},openrouter:{url:'https://openrouter.ai/api/v1/chat/completions',m:'deepseek/deepseek-v4.1-flash-1214:tee',gap:1500}};
+const GL={w:'♔♕♖♗♘♙',b:'♚♛♜♝♞♟'},TY={k:0,q:1,r:2,b:3,n:4,p:5};
+const IMG=(c,t)=>`https://cdn.jsdelivr.net/gh/lichess-org/lila@master/public/piece/cburnett/${c}${t.toUpperCase()}.svg`;
+let game=new Chess(),running=false,loopOn=false,gen=0,sqs=[],pcs=[],humanRes=null,humanRej=null,selSq=null,targets=[];
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms)),status=t=>$('status').textContent=t;
+function names(){for(const c of ['w','b']){const s=$('p'+c);$('n'+c).textContent=s.selectedOptions[0].text;$('s'+c).textContent=s.value==='human'?'شما':$('m'+c).value}}
+for(const c of ['w','b']){$('p'+c).onchange=()=>{$('m'+c).value=API[$('p'+c).value].m;rows(c);names()};$('m'+c).oninput=names}
+function build(){
+  const b=$('board');b.innerHTML='';sqs=[];pcs=[];
+  for(let i=0;i<64;i++){
+    const r=i>>3,f=i&7,d=document.createElement('div');d.dataset.i=i;
+    d.innerHTML=(f===0?`<i class="rk">${8-r}</i>`:'')+(r===7?`<i class="fl">${'abcdefgh'[f]}</i>`:'')+'<div class="pc"></div>';
+    b.appendChild(d);sqs.push(d);pcs.push(d.lastChild);
+  }
+}
+function fit(){const b=$('board');b.style.setProperty('--fs',Math.floor(b.clientWidth/8*0.78)+'px')}
+function render(){
+  if(sqs.length!==64)build();
+  fit();
+  const h=game.history({verbose:true}),last=h[h.length-1],bd=game.board();
+  let king=null;
+  for(let i=0;i<64;i++){
+    const r=i>>3,f=i&7,nm='abcdefgh'[f]+(8-r),p=bd[r][f],s=sqs[i],pc=pcs[i];
+    let cls='sq '+((r+f)%2?'d':'l');
+    if(last&&(last.from===nm||last.to===nm))cls+=' h';
+    if(nm===selSq)cls+=' sel';
+    const tg=targets.find(t=>t.to===nm);if(tg)cls+=' mv'+(/[ce]/.test(tg.flags)?' cap':'');
+    if(game.in_check()&&p&&p.type==='k'&&p.color===game.turn())cls+=' chk';
+    s.className=cls;
+    const key=p?p.color+p.type:'';
+    if(pc.dataset.k!==key){
+      pc.dataset.k=key;pc.className='pc'+(p?' '+p.color:'');pc.innerHTML='';
+      if(p){
+        const im=new Image();im.draggable=false;im.src=IMG(p.color,p.type);
+        im.onerror=()=>{pc.textContent=GL.b[TY[p.type]]+'\uFE0E'};
+        pc.appendChild(im);
+      }
+    }
+  }
+}
+window.addEventListener('resize',fit);
+function active(c){$('bar-w').classList.toggle('act',c==='w');$('bar-b').classList.toggle('act',c==='b')}
+function log(t,cls){const l=$('log'),e=document.createElement('span');if(cls)e.className=cls;e.textContent=t;l.appendChild(e);l.scrollTop=l.scrollHeight}
+const norm=s=>s.replace(/[+#!?]/g,'').replace(/0/g,'O');
+function pick(txt,legal){
+  const map={};legal.forEach(m=>map[norm(m)]=m);
+  const toks=txt.replace(/<think>[\s\S]*?<\/think>/g,' ').replace(/\d+\.(\.\.)?/g,' ').split(/[\s,;:()"'`*]+/).map(t=>norm(t.replace(/[.!?]+$/,'')));
+  let found=null;for(const t of toks)if(map[t])found=map[t];
+  return found;
+}
+const lastT={};
+async function throttle(p,my){const w=(lastT[p]||0)+API[p].gap-Date.now();if(w>0)await waitFor(w,'',my);lastT[p]=Date.now()}
+async function waitFor(ms,msg,my){
+  const end=Date.now()+ms;
+  while(Date.now()<end){
+    if(gen!==my||!running)throw new Error('STOP');
+    if(msg)status(msg+' '+Math.ceil((end-Date.now())/1000)+' ثانیه');
+    await sleep(250);
+  }
+}
+function retryDelay(r,msg,a){
+  let w=Math.min(2500*2**a,40000);
+  const ra=parseFloat(r.headers.get('retry-after'));if(ra)w=Math.max(w,ra*1000);
+  const m=/try again in (?:(\d+)m)?\s*([\d.]+)(ms|s)/i.exec(msg||'');
+  if(m)w=Math.max(w,((+m[1]||0)*60+(m[3]==='ms'?+m[2]/1000:+m[2]))*1000);
+  return w+Math.random()*700;
+}
+async function chat(p,model,key,prompt,my,who,url){
+  let net=0;
+  for(let a=0;a<10;a++){
+    await throttle(p,my);
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),60000);
+    try{
+      const body={model,messages:[{role:'user',content:prompt}]};
+      if(p==='groq'&&/gpt-oss/.test(model))body.reasoning_effort='low';if(p==='ollama')body.stream=false;
+      const r=await fetch(url,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(body)});
+      clearTimeout(to);
+      let j={};try{j=await r.json()}catch(_){}
+      if(r.ok){const t=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||(j.message&&j.message.content)||(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.reasoning_content);if(t&&t.trim())return t;status('پاسخ خالی بود؛ تلاش مجدد...');await waitFor(1500,'',my);continue}
+      const msg=(j.error&&j.error.message)||('HTTP '+r.status);
+      if([400,401,402,403,404,422].includes(r.status))throw new Error('FATAL:بازیکن '+who+': '+({401:'کلید API اشتباه یا منقضی است',402:'موجودی حساب این سرویس تموم شده؛ حسابش رو شارژ کن (DeepSeek رایگان نیست) یا سرویس دیگه‌ای مثل Groq بذار',403:'این کلید به این مدل دسترسی نداره',404:'اسم مدل درست نیست یا دسترسی نداری',400:'درخواست نامعتبر؛ معمولاً اسم مدل اشتباه یا منسوخ شده',422:'پارامتر نامعتبر؛ اسم مدل رو چک کن'}[r.status])+' ('+msg+')');
+      const w=retryDelay(r,msg,a);
+      if(r.status===429&&w>180000)throw new Error('FATAL:سهمیه این سرویس تموم شده (باید صبر کنی یا مدل/کلید دیگه بذاری). '+msg);
+      await waitFor(w,(r.status===429?'⏳ محدودیت تعداد درخواست (۴۲۹)، صبر می‌کنیم':'خطای سرور ('+r.status+')، صبر می‌کنیم'),my);
+    }catch(e){
+      clearTimeout(to);
+      if(/^(FATAL|STOP)/.test(e.message))throw e;
+      if(++net>=3)throw new Error('FATAL:بازیکن '+who+': به سرور '+p+' وصل نمی‌شم ('+e.message+'). اینترنت/VPN رو چک کن؛ ممکنه این سرویس از شبکه‌ت بلاک باشه. یه سرویس دیگه مثل Groq یا DeepSeek بذار.');
+      await waitFor(2500+a*1000,'خطای شبکه ('+net+'/3)، دوباره تلاش می‌کنیم',my);
+    }
+  }
+  throw new Error('FATAL:بعد از چند تلاش پاسخی نگرفتیم');
+}
+function cfg(color){
+  const p=$('p'+color).value,raw=$('k'+color).value.trim(),key=raw.replace(/[^\x21-\x7E]/g,'');
+  let model=$('m'+color).value.trim();
+  if(raw!==key)log('⚠️ کاراکتر نامعتبر (فاصله یا حروف غیرانگلیسی) از کلید حذف شد','w');
+  if(p==='deepseek'&&/^deepseek-(chat|reasoner)$/.test(model)){model='deepseek-flash';$('m'+color).value=model;names();log('ℹ️ مدل قدیمی DeepSeek منسوخ شده؛ به deepseek-flash تغییر کرد','w')}
+  return{p,key,model};
+}
+function curl(p,color){
+  if(p!=='custom')return API[p].url;
+  let u=$('u'+color).value.trim().replace(/\/+$/,'');
+  if(!u)throw new Error('FATAL:برای بازیکن '+(color==='w'?'سفید':'سیاه')+' آدرس API سرویس دلخواه وارد نشده');
+  if(!/chat\/completions$/.test(u))u+=/\/v1$/.test(u)?'/chat/completions':'/v1/chat/completions';
+  return u;
+}
+async function ask(color,my){
+  const {p,key,model}=cfg(color);
+  if(p==='human')return humanMove();
+  if(!key)throw new Error('FATAL:برای بازیکن '+(color==='w'?'سفید':'سیاه')+' کلید API وارد نشده');
+  const legal=game.moves(),hist=game.history().slice(-40),off=game.history().length-hist.length,hs=[];
+  hist.forEach((m,i)=>{const n=off+i;hs.push((n%2===0?(n/2+1)+'. ':'')+m)});
+  let note='';
+  for(let i=0;i<3;i++){
+    const prompt=`You are playing chess as ${color==='w'?'White':'Black'}. Choose a strong move.\nBoard (uppercase = White, lowercase = Black):\n${game.ascii()}\nFEN: ${game.fen()}\nRecent moves: ${hs.join(' ')||'(none)'}\nLegal moves: ${legal.join(', ')}\nAnswer with ONLY one move, copied exactly from the legal moves list. No explanation.${note}`;
+    const m=pick(await chat(p,model,key,prompt,my,color==='w'?'سفید':'سیاه',curl(p,color)),legal);
+    if(m)return m;
+    note='\nYour previous answer was NOT in the legal moves list. Copy one move exactly from that list.';
+  }
+  const m=legal[Math.floor(Math.random()*legal.length)];
+  log('⚠️ پاسخ نامعتبر؛ حرکت تصادفی: '+m);return m;
+}
+async function loop(){
+  if(loopOn)return;loopOn=true;const my=gen;
+  try{
+    while(running&&my===gen&&!game.game_over()&&game.history().length<300){
+      const c=game.turn(),n=game.history().length;
+      active(c);status('🤔 '+(c==='w'?'سفید':'سیاه')+' در حال فکر کردن...');
+      const m=await ask(c,my);
+      if(my!==gen)break;
+      const mv=game.move(m);render();sound(mv);
+      if(c==='w')log((n/2+1)+'.','w');
+      log(m);
+      if($('p'+c).value!=='human')await waitFor(+$('delay').value||3000,'',my);
+    }
+  }catch(e){
+    if(e.message!=='STOP'){running=false;const t=e.message.replace('FATAL:','');status('⛔ '+t);log('⛔ '+t,'w')}
+  }
+  if(my===gen){
+    loopOn=false;active(null);
+    if(game.game_over()){running=false;status(game.in_checkmate()?'♚ مات! برنده: '+(game.turn()==='w'?'سیاه':'سفید'):'🤝 بازی مساوی شد')}
+    else if(running){running=false;status('🤝 مساوی (حد ۳۰۰ حرکت)')}
+  }
+}
+$('go').onclick=()=>{if(game.game_over())return;if(!game.history().length)$('board').classList.toggle('flip',$('pb').value==='human'&&$('pw').value!=='human');save();running=true;status('شروع...');loop()};
+$('pause').onclick=()=>{running=false;if(humanRej)humanRej();selSq=null;targets=[];render();active(null);status('⏸ متوقف شد')};
+$('reset').onclick=()=>{running=false;gen++;loopOn=false;if(humanRej)humanRej();selSq=null;targets=[];game=new Chess();$('log').innerHTML='';active(null);status('آماده');render()};
+function rows(c){const v=$('p'+c).value;$('r'+c).style.display=v==='custom'?'flex':'none';$('kr'+c).style.display=v==='human'?'none':'flex';$('m'+c).style.display=v==='human'?'none':''}
+function humanMove(){return new Promise((res,rej)=>{
+  humanRes=m=>{humanRes=null;humanRej=null;res(m)};
+  humanRej=()=>{humanRes=null;humanRej=null;rej(new Error('STOP'))};
+  status('🧑 نوبت شماست: مهره رو انتخاب کن');
+})}
+$('board').onclick=e=>{
+  const d=e.target.closest('.sq');if(!d||!humanRes)return;
+  const i=+d.dataset.i,nm='abcdefgh'[i&7]+(8-(i>>3));
+  const mv=selSq&&targets.find(t=>t.to===nm);
+  if(mv){const san=mv.san;selSq=null;targets=[];humanRes(san);return}
+  const p=game.get(nm);
+  if(p&&p.color===game.turn()){selSq=nm;targets=game.moves({square:nm,verbose:true})}else{selSq=null;targets=[]}
+  render();
+};
+const VAL={p:1,n:3,b:3,r:5,q:9};
+function caps(){
+  const cw=[],cb=[];let sw=0,sb=0;
+  game.history({verbose:true}).forEach(m=>{if(!m.captured)return;if(m.color==='w'){cw.push(m.captured);sw+=VAL[m.captured]}else{cb.push(m.captured);sb+=VAL[m.captured]}});
+  const o='qrbnp',show=a=>a.sort((x,y)=>o.indexOf(x)-o.indexOf(y)).map(t=>GL.b[TY[t]]+'\uFE0E').join('');
+  $('cw').textContent=show(cw)+(sw>sb?'  +'+(sw-sb):'');$('cw').style.color='#94a3b8';
+  $('cb').textContent=show(cb)+(sb>sw?'  +'+(sb-sw):'');$('cb').style.color='#f1f5f9';
+}
+const _render=render;render=()=>{_render();caps()};
+let snd=true,ac;const AC=window.AudioContext||window.webkitAudioContext;
+function beep(f,d){if(!snd||!AC)return;try{ac=ac||new AC();const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;g.gain.value=.12;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(_){}}
+function sound(m){if(!m)return;beep(game.in_checkmate()?220:game.in_check()?880:m.captured?330:520,.13)}
+$('snd').onclick=()=>{snd=!snd;$('snd').textContent=snd?'🔊 صدا':'🔇 بی‌صدا'};
+$('flip').onclick=()=>$('board').classList.toggle('flip');
+$('swap').onclick=()=>{
+  for(const k of ['p','m','k','u']){const a=$(k+'w'),b=$(k+'b'),t=a.value;a.value=b.value;b.value=t}
+  rows('w');rows('b');names();status('رنگ‌ها جابجا شد');
+};
+$('pgn').onclick=()=>{
+  const t=game.pgn()||'(هنوز حرکتی نشده)';
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>status('📋 PGN کپی شد')).catch(()=>log(t,'w'));
+};
+const SV=['pw','mw','kw','pb','mb','kb','uw','ub','delay'];
+try{const d=JSON.parse(localStorage.getItem('aichess')||'null');if(d){SV.forEach(k=>{if(d[k]!=null)$(k).value=d[k]});$('rem').checked=true}}catch(_){}
+function save(){try{if($('rem').checked){const d={};SV.forEach(k=>d[k]=$(k).value);localStorage.setItem('aichess',JSON.stringify(d))}else localStorage.removeItem('aichess')}catch(_){}}
+$('test').onclick=async()=>{
+  if(running||loopOn)return;running=true;const my=gen;
+  for(const c of ['w','b']){
+    const nm=c==='w'?'سفید':'سیاه',{p,key,model}=cfg(c);
+    if(p==='human')continue;
+    if(!key){log('❌ '+nm+': کلید وارد نشده','w');continue}
+    status('🔌 تست '+nm+'...');
+    try{await chat(p,model,key,'Reply with the single word OK.',my,nm,curl(p,c));log('✅ '+nm+' ('+p+' / '+model+') جواب داد','w')}
+    catch(e){log('❌ '+nm+': '+e.message.replace('FATAL:',''),'w')}
+  }
+  running=false;status('تست تموم شد');
+};
+rows('w');rows('b');names();render();
+</script>
+</body>
+</html>
